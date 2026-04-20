@@ -2,7 +2,7 @@
 name = "cuga-evaluation"
 version = "0.1.0"
 description = "Add your description here"
-requires-python = ">=3.12"
+requires-python = ">=3.10"
 dependencies = [
     "pydantic",
     "loguru",
@@ -14,7 +14,13 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-cuga = { path = "../cuga-agent", editable = true }
+cuga = { path = "../../cuga-base-deploy", editable = true }
+
+[tool.uv]
+index-url = "https://pypi.corp.kuaishou.com/kuaishou/prod/+simple/"
+
+[tool.uv.extra-build-dependencies]
+dsc-auth = ["setuptools_scm"]
 
 
 [project.scripts]

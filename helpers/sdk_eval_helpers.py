@@ -145,9 +145,7 @@ def _get_metrics_class():
 
             _metrics_module = EvaluationMetrics
         except ImportError:
-            logger.warning(
-                "helpers.metrics not available - similarity metrics disabled"
-            )
+            logger.warning("helpers.metrics not available - similarity metrics disabled")
             _metrics_module = False
     return _metrics_module if _metrics_module else None
 
@@ -221,12 +219,26 @@ def _extract_tool_calls_from_tracker() -> List[Dict[str, Any]]:
     return tool_calls
 
 
-from cuga.sdk import CugaAgent
 from cuga.backend.cuga_graph.nodes.cuga_lite.combined_tool_provider import (
     CombinedToolProvider,
 )
-from cuga.backend.cuga_graph.policy.models import PolicyType
+
+try:
+    from cuga.backend.cuga_graph.policy.models import PolicyType
+except (ModuleNotFoundError, ImportError):
+    from enum import Enum
+
+    class PolicyType(str, Enum):
+        PLAYBOOK = "playbook"
+        TOOL_GUIDE = "tool_guide"
+
+
 from langchain_core.messages import HumanMessage
+
+try:
+    from cuga.sdk import CugaAgent
+except (ModuleNotFoundError, ImportError):
+    from helpers.cuga_sdk_compat import CugaAgentCompat as CugaAgent
 
 
 async def setup_agent_with_tools(
@@ -285,9 +297,7 @@ def setup_langfuse():
                 LangchainCallbackHandler as LangfuseCallbackHandler,
             )
         except ImportError:
-            logger.warning(
-                "Langfuse package not installed. Install with: pip install langfuse"
-            )
+            logger.warning("Langfuse package not installed. Install with: pip install langfuse")
             return None
 
     try:
@@ -306,9 +316,7 @@ async def clear_all_policies(agent: CugaAgent):
     try:
         existing_policies = await agent.policies.list()
         if existing_policies:
-            logger.info(
-                f"Found {len(existing_policies)} existing policies, deleting..."
-            )
+            logger.info(f"Found {len(existing_policies)} existing policies, deleting...")
             for policy in existing_policies:
                 await agent.policies.delete(policy["id"])
             logger.info(f"✅ Cleared {len(existing_policies)} existing policies")
@@ -353,9 +361,7 @@ async def add_policy_via_agent(agent: CugaAgent, policy):
             content=policy.markdown_content,
             description=policy.description,
             keywords=keywords if keywords else None,
-            natural_language_trigger=natural_language_trigger
-            if natural_language_trigger
-            else None,
+            natural_language_trigger=natural_language_trigger if natural_language_trigger else None,
             threshold=threshold,
             priority=policy.priority,
             enabled=policy.enabled,
@@ -406,9 +412,7 @@ def create_activity_tracker_callback(
         Callback function that can be passed to evaluate_task_with_langfuse
     """
 
-    def tracker_callback(
-        result: Dict[str, Any], keyword_check: Dict[str, Any], intent: str
-    ):
+    def tracker_callback(result: Dict[str, Any], keyword_check: Dict[str, Any], intent: str):
         """Callback for tracking evaluation results with ActivityTracker."""
         from cuga.backend.activity_tracker.tracker import Step
 
@@ -517,9 +521,7 @@ def check_keywords(response: str, expected_keywords: List[str]) -> Dict[str, Any
                 missing_keywords.append(keyword)
 
     all_found = len(missing_keywords) == 0
-    match_rate = (
-        len(found_keywords) / len(expected_keywords) if expected_keywords else 0.0
-    )
+    match_rate = len(found_keywords) / len(expected_keywords) if expected_keywords else 0.0
 
     return {
         "all_found": all_found,
@@ -537,9 +539,7 @@ async def evaluate_task_with_langfuse(
     task_index: int,
     langfuse_handler: Optional[Any] = None,
     user_context: Optional[str] = None,
-    tracker_callback: Optional[
-        Callable[[Dict[str, Any], Dict[str, Any], str], None]
-    ] = None,
+    tracker_callback: Optional[Callable[[Dict[str, Any], Dict[str, Any], str], None]] = None,
     track_tool_calls: bool = True,
     metrics_config: Optional[MetricsConfig] = None,
     token_callback: Optional["TokenUsageCallback"] = None,
@@ -593,13 +593,9 @@ async def evaluate_task_with_langfuse(
                 langfuse = get_client()
 
                 trace_name = f"eval_{task_name}_{task_index}"
-                predefined_trace_id = langfuse.create_trace_id(
-                    seed=f"{task_name}_{task_index}_{thread_id}"
-                )
+                predefined_trace_id = langfuse.create_trace_id(seed=f"{task_name}_{task_index}_{thread_id}")
 
-                logger.info(
-                    f"📊 Starting Langfuse trace: {trace_name} (ID: {predefined_trace_id})"
-                )
+                logger.info(f"📊 Starting Langfuse trace: {trace_name} (ID: {predefined_trace_id})")
 
                 with langfuse.start_as_current_observation(
                     as_type="span",
@@ -620,11 +616,7 @@ async def evaluate_task_with_langfuse(
                         track_tool_calls=track_tool_calls,
                     )
                     # Handle both string and object return types
-                    result_state = (
-                        invoke_result.answer
-                        if hasattr(invoke_result, "answer")
-                        else invoke_result
-                    )
+                    result_state = invoke_result.answer if hasattr(invoke_result, "answer") else invoke_result
 
                     keyword_check = check_keywords(result_state, expected_keywords)
 
@@ -676,11 +668,7 @@ async def evaluate_task_with_langfuse(
                     track_tool_calls=track_tool_calls,
                 )
                 # Handle both string and object return types
-                response = (
-                    invoke_result.answer
-                    if hasattr(invoke_result, "answer")
-                    else invoke_result
-                )
+                response = invoke_result.answer if hasattr(invoke_result, "answer") else invoke_result
                 keyword_check_result = check_keywords(response, expected_keywords)
         else:
             invoke_result = await agent.invoke(
@@ -690,11 +678,7 @@ async def evaluate_task_with_langfuse(
                 track_tool_calls=track_tool_calls,
             )
             # Handle both string and object return types
-            response = (
-                invoke_result.answer
-                if hasattr(invoke_result, "answer")
-                else invoke_result
-            )
+            response = invoke_result.answer if hasattr(invoke_result, "answer") else invoke_result
             keyword_check_result = check_keywords(response, expected_keywords)
 
         _latency = round(time.monotonic() - _task_start, 2)
@@ -707,26 +691,16 @@ async def evaluate_task_with_langfuse(
         # Extract tool calls from ActivityTracker.steps (same approach as oak and cuga evaluate)
         if track_tool_calls:
             tool_calls = _extract_tool_calls_from_tracker()
-            logger.info(
-                f"[TOOL_TRACKING] Extracted {len(tool_calls)} tool calls from ActivityTracker"
-            )
+            logger.info(f"[TOOL_TRACKING] Extracted {len(tool_calls)} tool calls from ActivityTracker")
 
             # Fallback: if ActivityTracker didn't capture tool calls, try invoke_result.tool_calls
-            if (
-                not tool_calls
-                and hasattr(invoke_result, "tool_calls")
-                and invoke_result.tool_calls
-            ):
+            if not tool_calls and hasattr(invoke_result, "tool_calls") and invoke_result.tool_calls:
                 logger.info("[TOOL_TRACKING] Falling back to invoke_result.tool_calls")
                 for tc in invoke_result.tool_calls:
                     if isinstance(tc, dict):
-                        tool_calls.append(
-                            {"name": tc.get("name", ""), "args": tc.get("args", {})}
-                        )
+                        tool_calls.append({"name": tc.get("name", ""), "args": tc.get("args", {})})
                     elif hasattr(tc, "name"):
-                        tool_calls.append(
-                            {"name": tc.name, "args": getattr(tc, "args", {})}
-                        )
+                        tool_calls.append({"name": tc.name, "args": getattr(tc, "args", {})})
                     elif hasattr(tc, "model_dump"):
                         tc_dict = tc.model_dump()
                         tool_calls.append(
@@ -735,9 +709,7 @@ async def evaluate_task_with_langfuse(
                                 "args": tc_dict.get("args", {}),
                             }
                         )
-                logger.info(
-                    f"[TOOL_TRACKING] Extracted {len(tool_calls)} tool calls from invoke_result"
-                )
+                logger.info(f"[TOOL_TRACKING] Extracted {len(tool_calls)} tool calls from invoke_result")
         else:
             tool_calls = []
 
@@ -764,9 +736,7 @@ async def evaluate_task_with_langfuse(
         # Compute enhanced metrics if metrics_config is provided
         if metrics_config:
             # Get expected output for comparison
-            expected_output_key = metrics_config.get(
-                "expected_output_key", "expected_output.answer"
-            )
+            expected_output_key = metrics_config.get("expected_output_key", "expected_output.answer")
             expected_answer = _get_nested_value(task, expected_output_key)
             if expected_answer is None:
                 # Fallback: try common patterns
@@ -783,16 +753,10 @@ async def evaluate_task_with_langfuse(
             if metrics_config.get("enable_similarity", False):
                 MetricsClass = _get_metrics_class()
                 if MetricsClass:
-                    method = metrics_config.get(
-                        "similarity_method", "rapidfuzz_token_set"
-                    )
+                    method = metrics_config.get("similarity_method", "rapidfuzz_token_set")
                     try:
-                        similarity = MetricsClass.string_similarity(
-                            response, expected_answer, method=method
-                        )
-                        exact_match = MetricsClass.exact_match(
-                            response, expected_answer
-                        )
+                        similarity = MetricsClass.string_similarity(response, expected_answer, method=method)
+                        exact_match = MetricsClass.exact_match(response, expected_answer)
                         result["output_similarity"] = similarity
                         result["output_exact_match"] = 1 if exact_match else 0
                     except Exception as e:
@@ -813,12 +777,8 @@ async def evaluate_task_with_langfuse(
                         )
                         llm_score = judge_result.get("score")
                         result["llm_judge_score"] = llm_score
-                        result["llm_judge_binary"] = (
-                            1 if llm_score and llm_score >= 0.5 else 0
-                        )
-                        result["llm_judge_rationale"] = judge_result.get(
-                            "rationale", ""
-                        )[:200]
+                        result["llm_judge_binary"] = 1 if llm_score and llm_score >= 0.5 else 0
+                        result["llm_judge_rationale"] = judge_result.get("rationale", "")[:200]
                         result["llm_judge_name"] = judge.name
                     except Exception as e:
                         logger.warning(f"LLM judge failed: {e}")
@@ -830,9 +790,7 @@ async def evaluate_task_with_langfuse(
             # API call metrics
             if metrics_config.get("enable_api_metrics", False):
                 # Get expected tool calls from task
-                expected_tool_calls = task.get("expected_output", {}).get(
-                    "tool_calls", []
-                )
+                expected_tool_calls = task.get("expected_output", {}).get("tool_calls", [])
                 expected_api_names = set()
                 for tc in expected_tool_calls:
                     if isinstance(tc, dict) and "name" in tc:
@@ -895,16 +853,12 @@ async def evaluate_task_with_langfuse(
                 # Compute API metrics using flexible matching
                 apis_missing = []
                 for exp_api in expected_api_names:
-                    if not any(
-                        api_matches(exp_api, act_api) for act_api in actual_api_names
-                    ):
+                    if not any(api_matches(exp_api, act_api) for act_api in actual_api_names):
                         apis_missing.append(exp_api)
 
                 apis_extra = []
                 for act_api in actual_api_names:
-                    if not any(
-                        api_matches(exp_api, act_api) for exp_api in expected_api_names
-                    ):
+                    if not any(api_matches(exp_api, act_api) for exp_api in expected_api_names):
                         apis_extra.append(act_api)
 
                 apis_correct = len(apis_missing) == 0
@@ -921,15 +875,8 @@ async def evaluate_task_with_langfuse(
                 # Derived summary metrics — multiset (greedy) matching
                 # Each actual call can only satisfy one expected call (duplicates matter)
                 result["tool_call_count"] = len(tool_calls)
-                exp_list = [
-                    tc["name"] if isinstance(tc, dict) else tc
-                    for tc in expected_tool_calls
-                ]
-                act_available = [
-                    tc["name"]
-                    for tc in tool_calls
-                    if isinstance(tc, dict) and tc.get("name")
-                ]
+                exp_list = [tc["name"] if isinstance(tc, dict) else tc for tc in expected_tool_calls]
+                act_available = [tc["name"] for tc in tool_calls if isinstance(tc, dict) and tc.get("name")]
                 tp = 0
                 for exp_name in exp_list:
                     for idx, act_name in enumerate(act_available):
@@ -940,9 +887,7 @@ async def evaluate_task_with_langfuse(
 
                 n_actual_total = len(tool_calls)
                 n_expected_total = len(exp_list)
-                recall = (
-                    round(tp / n_expected_total, 3) if n_expected_total > 0 else 1.0
-                )
+                recall = round(tp / n_expected_total, 3) if n_expected_total > 0 else 1.0
                 precision = (
                     round(tp / n_actual_total, 3)
                     if n_actual_total > 0
@@ -961,9 +906,7 @@ async def evaluate_task_with_langfuse(
                 # Order score: LCS of expected vs actual call sequences (normalized names)
                 # Captures whether the right tools were called in the right order
                 exp_seq = [
-                    normalize_api_name(tc["name"])
-                    for tc in expected_tool_calls
-                    if isinstance(tc, dict)
+                    normalize_api_name(tc["name"]) for tc in expected_tool_calls if isinstance(tc, dict)
                 ]
                 act_seq = [
                     normalize_api_name(tc["name"])
@@ -986,28 +929,20 @@ async def evaluate_task_with_langfuse(
                 MetricsClass = _get_metrics_class()
                 if MetricsClass and result.get("output_similarity") is not None:
                     try:
-                        threshold_exact = metrics_config.get(
-                            "final_score_threshold_exact", 0.85
-                        )
-                        threshold_inexact = metrics_config.get(
-                            "final_score_threshold_inexact", 0.9
-                        )
+                        threshold_exact = metrics_config.get("final_score_threshold_exact", 0.85)
+                        threshold_inexact = metrics_config.get("final_score_threshold_inexact", 0.9)
                         # Include API metrics in final score if enabled
                         apis_missing = (
                             result.get("apis_missing", [])
                             if metrics_config.get("enable_api_metrics", False)
                             else []
                         )
-                        require_api_match = metrics_config.get(
-                            "require_api_match", False
-                        )
+                        require_api_match = metrics_config.get("require_api_match", False)
                         final_score = MetricsClass.final_task_score(
                             output_exact_match=result.get("output_exact_match", 0),
                             output_similarity=result.get("output_similarity", 0.0),
                             llm_judge_score=result.get("llm_judge_score"),
-                            llm_judge_requested=metrics_config.get(
-                                "enable_llm_judge", False
-                            ),
+                            llm_judge_requested=metrics_config.get("enable_llm_judge", False),
                             agent_output=response,
                             threshold_exact=threshold_exact,
                             threshold_inexact=threshold_inexact,
@@ -1025,28 +960,19 @@ async def evaluate_task_with_langfuse(
         if result["success"]:
             logger.info("✅ PASS: All keywords found")
         else:
-            logger.warning(
-                f"❌ FAIL: Missing keywords: {keyword_check['missing_keywords']}"
-            )
+            logger.warning(f"❌ FAIL: Missing keywords: {keyword_check['missing_keywords']}")
             logger.info(f"   Match rate: {keyword_check['match_rate']:.1%}")
 
         # Log enhanced metrics if present
         if metrics_config:
-            if (
-                "output_similarity" in result
-                and result["output_similarity"] is not None
-            ):
+            if "output_similarity" in result and result["output_similarity"] is not None:
                 logger.info(f"   Similarity: {result['output_similarity']:.2f}")
             if "llm_judge_score" in result and result["llm_judge_score"] is not None:
                 binary_str = "✓" if result.get("llm_judge_binary") == 1 else "✗"
-                logger.info(
-                    f"   LLM Judge: {result['llm_judge_score']:.2f} ({binary_str})"
-                )
+                logger.info(f"   LLM Judge: {result['llm_judge_score']:.2f} ({binary_str})")
             if "apis_called" in result:
                 api_status = "✓" if result.get("apis_correct") == 1 else "✗"
-                logger.info(
-                    f"   APIs: {len(result.get('apis_called', []))} called, {api_status}"
-                )
+                logger.info(f"   APIs: {len(result.get('apis_called', []))} called, {api_status}")
                 if result.get("apis_missing"):
                     logger.info(f"   Missing APIs: {', '.join(result['apis_missing'])}")
             if "task_final_score" in result and result["task_final_score"] is not None:
@@ -1086,9 +1012,7 @@ async def evaluate_task_with_langfuse(
         }
 
         if tracker_callback:
-            tracker_callback(
-                error_result, {"match_rate": 0.0, "all_found": False}, intent
-            )
+            tracker_callback(error_result, {"match_rate": 0.0, "all_found": False}, intent)
 
         return error_result
 
@@ -1100,9 +1024,7 @@ async def evaluate_multiturn_task_with_langfuse(
     task_index: int,
     langfuse_handler: Optional[Any] = None,
     user_context: Optional[str] = None,
-    tracker_callback: Optional[
-        Callable[[Dict[str, Any], Dict[str, Any], str], None]
-    ] = None,
+    tracker_callback: Optional[Callable[[Dict[str, Any], Dict[str, Any], str], None]] = None,
     track_tool_calls: bool = True,
     expected_keywords: Optional[List[str]] = None,
     task_metadata: Optional[Dict[str, Any]] = None,
@@ -1150,13 +1072,9 @@ async def evaluate_multiturn_task_with_langfuse(
                 langfuse = get_client()
 
                 trace_name = f"multiturn_{task_name}_{task_index}"
-                predefined_trace_id = langfuse.create_trace_id(
-                    seed=f"{task_name}_{task_index}_{thread_id}"
-                )
+                predefined_trace_id = langfuse.create_trace_id(seed=f"{task_name}_{task_index}_{thread_id}")
 
-                logger.info(
-                    f"📊 Starting Langfuse trace: {trace_name} (ID: {predefined_trace_id})"
-                )
+                logger.info(f"📊 Starting Langfuse trace: {trace_name} (ID: {predefined_trace_id})")
 
                 metadata = {"thread_id": thread_id, "task_index": task_index}
                 if task_metadata:
@@ -1187,9 +1105,7 @@ async def evaluate_multiturn_task_with_langfuse(
                         )
                         result_state = invoke_result.answer
                         turn_tool_calls = invoke_result.tool_calls or []
-                        all_tool_calls.extend(
-                            [(turn_idx, tc) for tc in turn_tool_calls]
-                        )
+                        all_tool_calls.extend([(turn_idx, tc) for tc in turn_tool_calls])
 
                         all_responses.append(
                             {
@@ -1205,14 +1121,10 @@ async def evaluate_multiturn_task_with_langfuse(
                         if turn_idx < num_turns:
                             await asyncio.sleep(turn_delay)
 
-                    final_response = (
-                        all_responses[-1]["response"] if all_responses else None
-                    )
+                    final_response = all_responses[-1]["response"] if all_responses else None
 
                     if expected_keywords and final_response:
-                        keyword_check = check_keywords(
-                            final_response, expected_keywords
-                        )
+                        keyword_check = check_keywords(final_response, expected_keywords)
                         keyword_check_result = keyword_check
 
                         span.update(
@@ -1221,9 +1133,7 @@ async def evaluate_multiturn_task_with_langfuse(
                                 "all_responses": all_responses,
                                 "keyword_results": {
                                     "found_keywords": keyword_check["found_keywords"],
-                                    "missing_keywords": keyword_check[
-                                        "missing_keywords"
-                                    ],
+                                    "missing_keywords": keyword_check["missing_keywords"],
                                     "total_keywords": keyword_check["total_keywords"],
                                     "found_count": keyword_check["found_count"],
                                 },
@@ -1298,14 +1208,10 @@ async def evaluate_multiturn_task_with_langfuse(
                     if turn_idx < num_turns:
                         await asyncio.sleep(turn_delay)
 
-                final_response = (
-                    all_responses[-1]["response"] if all_responses else None
-                )
+                final_response = all_responses[-1]["response"] if all_responses else None
 
                 if expected_keywords and final_response:
-                    keyword_check_result = check_keywords(
-                        final_response, expected_keywords
-                    )
+                    keyword_check_result = check_keywords(final_response, expected_keywords)
         else:
             for turn_idx, turn in enumerate(turns, 1):
                 query = turn.get("query", "")
@@ -1414,9 +1320,7 @@ async def evaluate_multiturn_task_with_langfuse(
             "final_response": None,
             "all_responses": all_responses if "all_responses" in locals() else [],
             "tool_calls": (
-                [(turn_idx, tc) for turn_idx, tc in all_tool_calls]
-                if "all_tool_calls" in locals()
-                else []
+                [(turn_idx, tc) for turn_idx, tc in all_tool_calls] if "all_tool_calls" in locals() else []
             ),
         }
 
@@ -1431,9 +1335,7 @@ async def evaluate_multiturn_task_with_langfuse(
                     "all_found": False,
                     "found_keywords": [],
                     "missing_keywords": expected_keywords or [],
-                    "total_keywords": len(expected_keywords)
-                    if expected_keywords
-                    else 0,
+                    "total_keywords": len(expected_keywords) if expected_keywords else 0,
                     "found_count": 0,
                 },
                 intent,
@@ -1467,30 +1369,15 @@ def print_evaluation_summary(results: List[Dict[str, Any]]):
     failed = total - passed
     avg_match_rate = sum(r["match_rate"] for r in results) / total if total > 0 else 0.0
 
-    has_similarity = any(
-        "output_similarity" in r and r["output_similarity"] is not None for r in results
-    )
-    has_exact_match = any(
-        "output_exact_match" in r and r["output_exact_match"] is not None
-        for r in results
-    )
-    has_llm_judge = any(
-        "llm_judge_score" in r and r["llm_judge_score"] is not None for r in results
-    )
-    has_final_score = any(
-        "task_final_score" in r and r["task_final_score"] is not None for r in results
-    )
+    has_similarity = any("output_similarity" in r and r["output_similarity"] is not None for r in results)
+    has_exact_match = any("output_exact_match" in r and r["output_exact_match"] is not None for r in results)
+    has_llm_judge = any("llm_judge_score" in r and r["llm_judge_score"] is not None for r in results)
+    has_final_score = any("task_final_score" in r and r["task_final_score"] is not None for r in results)
     has_api_metrics = any("apis_called" in r for r in results)
-    has_api_count = any(
-        "api_call_count" in r and "expected_api_count" in r for r in results
-    )
+    has_api_count = any("api_call_count" in r and "expected_api_count" in r for r in results)
     has_tool_recall = any("tool_call_recall" in r for r in results)
-    has_latency = any(
-        "latency_seconds" in r and r["latency_seconds"] is not None for r in results
-    )
-    has_tokens = any(
-        "tokens_total" in r and r["tokens_total"] is not None for r in results
-    )
+    has_latency = any("latency_seconds" in r and r["latency_seconds"] is not None for r in results)
+    has_tokens = any("tokens_total" in r and r["tokens_total"] is not None for r in results)
 
     by_difficulty: Dict[str, List[Dict[str, Any]]] = {}
     for result in results:
@@ -1506,9 +1393,7 @@ def print_evaluation_summary(results: List[Dict[str, Any]]):
     print(section("Accuracy"))
     print(row("Pass Rate", f"{passed}/{total}   {passed / total:.1%}"))
 
-    match_rates_list = [
-        r["match_rate"] for r in results if r.get("match_rate") is not None
-    ]
+    match_rates_list = [r["match_rate"] for r in results if r.get("match_rate") is not None]
     kw_full = sum(1 for v in match_rates_list if v == 1.0)
     print(
         row(
@@ -1524,23 +1409,11 @@ def print_evaluation_summary(results: List[Dict[str, Any]]):
         em = sum(1 for r in results if r.get("output_exact_match") == 1)
         print(row("Exact Match", f"{em}/{total}   {em / total:.1%}"))
     if has_similarity:
-        sims = [
-            r["output_similarity"]
-            for r in results
-            if r.get("output_similarity") is not None
-        ]
+        sims = [r["output_similarity"] for r in results if r.get("output_similarity") is not None]
         print(row("Similarity", f"{sum(sims) / len(sims):.2f} ± {_std(sims):.2f}"))
     if has_llm_judge:
-        js = [
-            r["llm_judge_score"]
-            for r in results
-            if r.get("llm_judge_score") is not None
-        ]
-        jb = [
-            r["llm_judge_binary"]
-            for r in results
-            if r.get("llm_judge_binary") is not None
-        ]
+        js = [r["llm_judge_score"] for r in results if r.get("llm_judge_score") is not None]
+        jb = [r["llm_judge_binary"] for r in results if r.get("llm_judge_binary") is not None]
         bp = sum(1 for b in jb if b == 1)
         print(
             row(
@@ -1568,17 +1441,13 @@ def print_evaluation_summary(results: List[Dict[str, Any]]):
         precision_vals = [r.get("tool_call_precision", 0) for r in tc_results]
         f1_vals = [r.get("tool_call_f1", 0) for r in tc_results]
         actual_counts = [float(r.get("tool_call_count", 0)) for r in results]
-        expected_counts = [
-            float(r.get("expected_tool_call_count", 0)) for r in tc_results
-        ]
+        expected_counts = [float(r.get("expected_tool_call_count", 0)) for r in tc_results]
 
         avg_recall = sum(recall_vals) / len(recall_vals)
         avg_precision = sum(precision_vals) / len(precision_vals)
         avg_f1 = sum(f1_vals) / len(f1_vals)
         avg_actual = sum(actual_counts) / total
-        avg_expected = (
-            sum(expected_counts) / len(expected_counts) if expected_counts else None
-        )
+        avg_expected = sum(expected_counts) / len(expected_counts) if expected_counts else None
         full_recall = sum(1 for v in recall_vals if v == 1.0)
         total_calls = int(sum(actual_counts))
 
@@ -1591,9 +1460,7 @@ def print_evaluation_summary(results: List[Dict[str, Any]]):
                 f"{avg_recall:.1%} ± {_std(recall_vals):.1%}   ({full_recall}/{len(recall_vals)} full coverage)",
             )
         )
-        gt_str = (
-            f"   ground truth {avg_expected:.1f}" if avg_expected is not None else ""
-        )
+        gt_str = f"   ground truth {avg_expected:.1f}" if avg_expected is not None else ""
         print(
             row(
                 "Calls / task",
@@ -1612,11 +1479,7 @@ def print_evaluation_summary(results: List[Dict[str, Any]]):
     if has_latency or has_tokens:
         print(section("Performance"))
         if has_latency:
-            lats = [
-                r["latency_seconds"]
-                for r in results
-                if r.get("latency_seconds") is not None
-            ]
+            lats = [r["latency_seconds"] for r in results if r.get("latency_seconds") is not None]
             avg_lat = sum(lats) / len(lats)
             print(
                 row(
@@ -1645,9 +1508,7 @@ def print_evaluation_summary(results: List[Dict[str, Any]]):
     print(section(f"Failed Tasks  ({len(failed_results)}/{total})"))
     if failed_results:
         for result in failed_results:
-            print(
-                f"\n  ❌ {result['task_name']}  ({result.get('difficulty', 'unknown')})"
-            )
+            print(f"\n  ❌ {result['task_name']}  ({result.get('difficulty', 'unknown')})")
             print(f"     Intent : {result['intent']}")
             print(f"     KW     : {result['match_rate']:.1%}", end="")
             if result.get("missing_keywords"):
@@ -1822,8 +1683,7 @@ def save_evaluation_results(
                     if isinstance(resp, dict) and "tool_calls" in resp:
                         resp_copy = resp.copy()
                         resp_copy["tool_calls"] = [
-                            tc if hasattr(tc, "model_dump") else tc
-                            for tc in resp["tool_calls"]
+                            tc if hasattr(tc, "model_dump") else tc for tc in resp["tool_calls"]
                         ]
                         serialized_responses.append(resp_copy)
                     else:
@@ -1835,9 +1695,7 @@ def save_evaluation_results(
 
     total = len(results)
     passed = sum(1 for r in results if r.get("success"))
-    avg_match_rate = (
-        sum(r.get("match_rate", 0) for r in results) / total if total > 0 else 0
-    )
+    avg_match_rate = sum(r.get("match_rate", 0) for r in results) / total if total > 0 else 0
 
     # Tool call aggregate metrics
     tc_results = [r for r in results if "tool_call_recall" in r]
@@ -1853,13 +1711,9 @@ def save_evaluation_results(
     }
     if tc_results:
         avg_recall = sum(r["tool_call_recall"] for r in tc_results) / len(tc_results)
-        avg_precision = sum(r.get("tool_call_precision", 0) for r in tc_results) / len(
-            tc_results
-        )
+        avg_precision = sum(r.get("tool_call_precision", 0) for r in tc_results) / len(tc_results)
         avg_f1 = sum(r.get("tool_call_f1", 0) for r in tc_results) / len(tc_results)
-        avg_order = sum(r.get("tool_call_order_score", 0) for r in tc_results) / len(
-            tc_results
-        )
+        avg_order = sum(r.get("tool_call_order_score", 0) for r in tc_results) / len(tc_results)
         avg_actual = total_tool_calls_made / total
         gt_counts = [r.get("expected_tool_call_count", 0) for r in tc_results]
         avg_expected = sum(gt_counts) / len(gt_counts)
@@ -1867,9 +1721,7 @@ def save_evaluation_results(
         metrics["avg_tool_call_precision"] = round(avg_precision, 3)
         metrics["avg_tool_call_f1"] = round(avg_f1, 3)
         metrics["avg_tool_call_order_score"] = round(avg_order, 3)
-        metrics["full_tool_recall_tasks"] = sum(
-            1 for r in tc_results if r["tool_call_recall"] == 1.0
-        )
+        metrics["full_tool_recall_tasks"] = sum(1 for r in tc_results if r["tool_call_recall"] == 1.0)
         metrics["total_tool_calls_made"] = total_tool_calls_made
         metrics["avg_tool_calls_per_task"] = round(avg_actual, 2)
         metrics["ground_truth_avg_tool_calls"] = round(avg_expected, 2)
@@ -1885,15 +1737,9 @@ def save_evaluation_results(
     tok_results = [r for r in results if r.get("tokens_total") is not None]
     if tok_results:
         metrics["total_tokens"] = sum(r["tokens_total"] for r in tok_results)
-        metrics["total_tokens_input"] = sum(
-            r.get("tokens_input", 0) or 0 for r in tok_results
-        )
-        metrics["total_tokens_output"] = sum(
-            r.get("tokens_output", 0) or 0 for r in tok_results
-        )
-        metrics["avg_tokens_per_task"] = round(
-            metrics["total_tokens"] / len(tok_results), 1
-        )
+        metrics["total_tokens_input"] = sum(r.get("tokens_input", 0) or 0 for r in tok_results)
+        metrics["total_tokens_output"] = sum(r.get("tokens_output", 0) or 0 for r in tok_results)
+        metrics["avg_tokens_per_task"] = round(metrics["total_tokens"] / len(tok_results), 1)
 
     output = {
         "metrics": metrics,

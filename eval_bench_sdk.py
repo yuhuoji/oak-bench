@@ -28,7 +28,10 @@ from typing import List, Dict, Any, Optional
 from loguru import logger
 
 # Import cuga modules (these will read env vars, which are now set)
-from cuga.sdk import CugaAgent
+try:
+    from cuga.sdk import CugaAgent
+except (ModuleNotFoundError, ImportError):
+    from helpers.cuga_sdk_compat import CugaAgentCompat as CugaAgent
 from cuga.backend.activity_tracker.tracker import ActivityTracker
 from cuga.backend.cuga_graph.state.agent_state import VariablesManager
 
@@ -52,9 +55,7 @@ var_manager = VariablesManager()
 class OakEvaluator:
     """Evaluator for Oak Health Insurance tasks."""
 
-    def __init__(
-        self, difficulty_filter: Optional[str] = None, task_id: Optional[str] = None
-    ):
+    def __init__(self, difficulty_filter: Optional[str] = None, task_id: Optional[str] = None):
         """
         Initialize the evaluator.
 
@@ -95,9 +96,7 @@ class OakEvaluator:
         await clear_all_policies(self.agent)
         logger.info("✅ Policy database cleared — running without policies")
 
-    async def evaluate_task(
-        self, task: Dict[str, Any], task_index: int
-    ) -> Dict[str, Any]:
+    async def evaluate_task(self, task: Dict[str, Any], task_index: int) -> Dict[str, Any]:
         """Evaluate a single task.
 
         Args:
@@ -151,11 +150,7 @@ class OakEvaluator:
 
         # Filter by task_id if specified (takes precedence over difficulty filter)
         if self.task_id:
-            test_cases = [
-                tc
-                for tc in test_cases
-                if tc.get("name", "").lower() == self.task_id.lower()
-            ]
+            test_cases = [tc for tc in test_cases if tc.get("name", "").lower() == self.task_id.lower()]
             if not test_cases:
                 logger.error(f"Task '{self.task_id}' not found in test data")
                 return
@@ -163,9 +158,7 @@ class OakEvaluator:
         # Filter by difficulty if specified
         elif self.difficulty_filter:
             test_cases = [
-                tc
-                for tc in test_cases
-                if tc.get("difficulty", "").lower() == self.difficulty_filter.lower()
+                tc for tc in test_cases if tc.get("difficulty", "").lower() == self.difficulty_filter.lower()
             ]
             logger.info(f"Filtered to {len(test_cases)} {self.difficulty_filter} tasks")
         else:
@@ -220,9 +213,7 @@ async def main():
     parser.add_argument(
         "--data",
         type=str,
-        default=os.path.join(
-            os.path.dirname(__file__), "oak_health_test_suite_v1.json"
-        ),
+        default=os.path.join(os.path.dirname(__file__), "oak_health_test_suite_v1.json"),
         help="Path to oak_data.json (default: oak_data.json)",
     )
     parser.add_argument(
