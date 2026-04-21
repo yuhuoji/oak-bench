@@ -124,7 +124,11 @@ class OakEvaluator:
             user_context=user_context,
             tracker_callback=tracker_callback,
             track_tool_calls=True,
-            metrics_config=MetricsConfig(enable_api_metrics=True),
+            metrics_config=MetricsConfig(
+                enable_api_metrics=True,
+                enable_similarity=True,
+                enable_llm_judge=True,
+            ),
             token_callback=self.token_callback,
         )
 

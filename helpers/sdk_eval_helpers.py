@@ -133,7 +133,7 @@ def _lcs_length(seq1: List[str], seq2: List[str]) -> int:
 
 # Lazy-loaded modules for enhanced metrics
 _metrics_module = None
-_llm_judge_module = None
+_llm_judge_instance = None
 
 
 def _get_metrics_class():
@@ -150,24 +150,82 @@ def _get_metrics_class():
     return _metrics_module if _metrics_module else None
 
 
+class _InstructorJudge:
+    """LLM-as-Judge using instructor (MD_JSON mode) for WanQing-compatible structured output.
+
+    Uses OPENAI_API_KEY and OPENAI_BASE_URL from environment.
+    Interface: .name (str), .judge(predicted, expected, task_context) -> {"score", "rationale"}
+    """
+
+    _SYSTEM_PROMPT = (
+        "You are an expert evaluator. Compare the predicted answer against the expected answer.\n"
+        "Score correctness from 0.0 (completely wrong) to 1.0 (perfectly correct).\n"
+        "Partial credit is allowed for partially correct answers."
+    )
+
+    def __init__(self, model: str):
+        import instructor
+        from openai import OpenAI
+        from pydantic import BaseModel, Field
+
+        class _JudgeResult(BaseModel):
+            score: float = Field(ge=0.0, le=1.0)
+            rationale: str
+
+        self.name = f"instructor-judge-{model}"
+        self._client = instructor.from_openai(OpenAI(), mode=instructor.Mode.MD_JSON)
+        self._model = model
+        self._result_model = _JudgeResult
+
+    async def judge(
+        self,
+        predicted: str,
+        expected: str,
+        task_context: Optional[Dict] = None,
+    ) -> Dict[str, Any]:
+        import asyncio
+
+        context = task_context or {}
+        utterance = context.get("utterance", "")
+
+        user_msg = (
+            f"Task: {utterance}\n\n"
+            f"Expected answer:\n{expected}\n\n"
+            f"Predicted answer:\n{predicted}"
+        )
+
+        def _call():
+            return self._client.chat.completions.create(
+                model=self._model,
+                messages=[
+                    {"role": "system", "content": self._SYSTEM_PROMPT},
+                    {"role": "user", "content": user_msg},
+                ],
+                temperature=0,
+                response_model=self._result_model,
+            )
+
+        result = await asyncio.to_thread(_call)
+        return {"score": result.score, "rationale": result.rationale}
+
+
 def _get_llm_judge(provider: str, **kwargs):
-    """Lazy import and creation of LLM judge."""
-    global _llm_judge_module
-    if _llm_judge_module is None:
-        try:
-            from bpo import llm_judge as ljm
+    """Create an LLM judge using instructor + WanQing API.
 
-            _llm_judge_module = ljm
-        except ImportError:
-            logger.warning("bpo.llm_judge not available - LLM judge disabled")
-            _llm_judge_module = False
-
-    if _llm_judge_module:
+    The 'provider' arg is kept for backward compat.
+    Default model: Sonnet 4.5 endpoint. Override via LLM_JUDGE_MODEL env var.
+    """
+    global _llm_judge_instance
+    if _llm_judge_instance is None:
         try:
-            return _llm_judge_module.get_llm_judge(provider, **kwargs)
+            model = os.environ.get("LLM_JUDGE_MODEL", "ep-d08nea-1774944850986715026")
+            _llm_judge_instance = _InstructorJudge(model=model)
+            logger.info(f"LLM judge initialised: {_llm_judge_instance.name}")
         except Exception as e:
             logger.warning(f"Failed to create LLM judge: {e}")
-    return None
+            _llm_judge_instance = False
+
+    return _llm_judge_instance if _llm_judge_instance else None
 
 
 def _get_nested_value(d: Dict, key_path: str, default=None):
