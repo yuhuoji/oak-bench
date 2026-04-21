@@ -21,6 +21,9 @@ trajectory_data/
 # OS
 .DS_Store
 
+# Local notes (not tracked)
+.notes/
+
 # Claude / CUGA
 .cuga/
 .claude/
