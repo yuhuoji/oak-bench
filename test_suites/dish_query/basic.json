@@ -1,0 +1,74 @@
+{
+  "app_name": "dish_query",
+  "display_name": "菜品查询",
+  "description": "测试 CUGA 菜品查询应用的基本功能：列表查询、价格查询、条件筛选等",
+  "cuga_model": "test_02",
+  "suite_name": "basic",
+  "suite_display_name": "基础功能",
+  "suite_description": "核心查询功能验证：菜品列表、价格、分类、筛选",
+  "test_cases": [
+    {
+      "name": "query_dish_list",
+      "description": "查询菜品列表",
+      "intent": "请帮我查询一下菜品列表",
+      "difficulty": "easy",
+      "expected_output": {
+        "response": "菜品列表如下：猪肉豇豆包、素三鲜包、蒸红薯、油条、小笼包、灌汤小笼包、猪肉白菜馅饼、烧饼夹肠、烧饼夹鸡蛋、红糖马拉糕、烧麦、蒸饺、白水蛋、煎蛋、红薯大米粥、红豆粥、牛奶、豆浆、豆腐脑、炝炒海带丝、八宝菜、煮方便面、煮馄饨、鸡蛋灌饼、煎饼、鸡肉烤肠、火山石烤肠、玉米。",
+        "keywords": [
+          "猪肉豇豆包",
+          "小笼包",
+          "油条",
+          "豆浆"
+        ]
+      }
+    },
+    {
+      "name": "query_dish_price",
+      "description": "查询某个菜品价格",
+      "intent": "小笼包多少钱一个？",
+      "difficulty": "easy",
+      "expected_output": {
+        "response": "小笼包 1 元一个。",
+        "keywords": [
+          "1元|1 元|￥1"
+        ]
+      }
+    },
+    {
+      "name": "query_breakfast_items",
+      "description": "查询早餐类菜品",
+      "intent": "早餐都有什么？",
+      "difficulty": "easy",
+      "expected_output": {
+        "response": "早餐有红薯大米粥、红豆粥、牛奶、豆浆、豆腐脑、炝炒海带丝等。",
+        "keywords": [
+          "粥|豆浆|豆腐脑"
+        ]
+      }
+    },
+    {
+      "name": "query_spicy_dishes",
+      "description": "查询辣味菜品",
+      "intent": "哪些菜是辣的？",
+      "difficulty": "medium",
+      "expected_output": {
+        "response": "微辣的菜品有：炝炒海带丝、煮方便面。",
+        "keywords": [
+          "海带丝|方便面"
+        ]
+      }
+    },
+    {
+      "name": "query_free_items",
+      "description": "查询免费菜品",
+      "intent": "有哪些是免费的菜品？",
+      "difficulty": "easy",
+      "expected_output": {
+        "response": "八宝菜是免费的。",
+        "keywords": [
+          "八宝菜"
+        ]
+      }
+    }
+  ]
+}

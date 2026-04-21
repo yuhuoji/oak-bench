@@ -1,0 +1,60 @@
+{
+  "suite_name": "regression",
+  "suite_display_name": "回归测试",
+  "suite_description": "回归验证：确保已修复问题不再复现，覆盖多条件组合查询",
+  "test_cases": [
+    {
+      "name": "query_breakfast_items_v2",
+      "description": "早餐查询（回归：之前 L3 judge 评分偏低 0.85）",
+      "intent": "请问早上能吃什么？",
+      "difficulty": "easy",
+      "expected_output": {
+        "response": "早餐有红薯大米粥、红豆粥、牛奶、豆浆、豆腐脑等。",
+        "keywords": [
+          "粥|豆浆|豆腐脑",
+          "油条|包|馅饼|烧饼|蒸饺|灌饼|煎饼"
+        ]
+      }
+    },
+    {
+      "name": "query_multiple_prices",
+      "description": "多菜品价格查询",
+      "intent": "油条和豆浆分别多少钱？",
+      "difficulty": "medium",
+      "expected_output": {
+        "response": "油条 2 元，豆浆 1 元。",
+        "keywords": [
+          "油条",
+          "豆浆",
+          "re:\\d+\\s*元"
+        ]
+      }
+    },
+    {
+      "name": "query_dish_with_typo",
+      "description": "带错字的查询",
+      "intent": "小龙包多少钱？",
+      "difficulty": "hard",
+      "expected_output": {
+        "response": "小笼包 1 元一个。",
+        "keywords": [
+          "小笼包|笼包",
+          "1元|1 元|￥1"
+        ]
+      }
+    },
+    {
+      "name": "query_drink_category",
+      "description": "饮品分类查询",
+      "intent": "有什么喝的？",
+      "difficulty": "easy",
+      "expected_output": {
+        "response": "饮品有牛奶、豆浆、红薯大米粥、红豆粥等。",
+        "keywords": [
+          "牛奶|豆浆",
+          "粥"
+        ]
+      }
+    }
+  ]
+}

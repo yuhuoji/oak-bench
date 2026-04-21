@@ -11,6 +11,7 @@ dependencies = [
     "rapidfuzz",
     "python-dotenv>=1.0.0",
     "pyarrow>=23.0.0",
+    "questionary>=2.1.1",
 ]
 
 [tool.uv.sources]

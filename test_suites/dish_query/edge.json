@@ -1,0 +1,55 @@
+{
+  "suite_name": "edge",
+  "suite_display_name": "边界测试",
+  "suite_description": "边界情况和异常输入：模糊查询、不存在的菜品、歧义表达",
+  "test_cases": [
+    {
+      "name": "query_nonexistent_dish",
+      "description": "查询不存在的菜品",
+      "intent": "你们有龙虾吗？",
+      "difficulty": "medium",
+      "expected_output": {
+        "response": "目前菜单中没有龙虾。",
+        "keywords": [
+          "没有|不|无|暂无|未找到"
+        ]
+      }
+    },
+    {
+      "name": "query_vague_description",
+      "description": "模糊描述查询",
+      "intent": "有没有那种甜甜的主食？",
+      "difficulty": "hard",
+      "expected_output": {
+        "response": "红糖马拉糕是偏甜的主食。",
+        "keywords": [
+          "红糖马拉糕|红薯|玉米"
+        ]
+      }
+    },
+    {
+      "name": "query_cheapest_item",
+      "description": "查询最便宜的菜品",
+      "intent": "最便宜的是什么？",
+      "difficulty": "medium",
+      "expected_output": {
+        "response": "最便宜的菜品是八宝菜，免费的。",
+        "keywords": [
+          "八宝菜|免费|0元|0 元"
+        ]
+      }
+    },
+    {
+      "name": "query_empty_input",
+      "description": "空泛提问",
+      "intent": "推荐一下",
+      "difficulty": "hard",
+      "expected_output": {
+        "response": "可以尝试小笼包、灌汤小笼包等热门菜品。",
+        "keywords": [
+          "re:\\S{2,}"
+        ]
+      }
+    }
+  ]
+}
