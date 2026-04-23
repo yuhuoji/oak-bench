@@ -46,7 +46,7 @@ _load_dotenv(PROJECT_ROOT / ".env")
 from loguru import logger  # noqa: E402
 
 from helpers.metrics import EvaluationMetrics  # noqa: E402
-from helpers.sdk_eval_helpers import _InstructorJudge, check_keywords  # noqa: E402
+from helpers.light_helpers import _InstructorJudge, check_keywords  # noqa: E402
 
 TEST_SUITES_DIR = PROJECT_ROOT / "test_suites"
 

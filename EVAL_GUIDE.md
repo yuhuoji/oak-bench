@@ -23,7 +23,9 @@ cp .env.example .env
 
 ```env
 # CUGA 端点（必需）
-CUGA_BASE_URL=http://localhost:7860/api/gateway/v1/endpoints
+# 本地调试：CUGA_BASE_URL=http://localhost:7860/api/gateway/v1/endpoints
+# 远程（默认）：
+CUGA_BASE_URL=https://ea-ace-dev.staging.kuaishou.com/api/gateway/v1/endpoints
 CUGA_API_KEY=你的CUGA API Key
 CUGA_MODEL=test_02
 
@@ -35,13 +37,13 @@ OPENAI_BASE_URL=https://wanqing-api.corp.kuaishou.com/api/gateway/v1
 LLM_JUDGE_MODEL=ep-d08nea-1774944850986715026
 ```
 
-### 3. 确保 CUGA 实例在运行
+### 3. 确保 CUGA 实例可达
 
-评测脚本通过 HTTP 调用 CUGA 的 OpenAI 兼容接口，需要 CUGA 实例已启动：
+评测脚本通过 HTTP 调用 CUGA 的 OpenAI 兼容接口：
 
 ```bash
-# 验证 CUGA 可达
-curl -s http://localhost:7860/api/gateway/v1/endpoints/chat/completions \
+# 验证 CUGA 可达（使用 .env 中配置的端点）
+curl -s $CUGA_BASE_URL/chat/completions \
   -H "Authorization: Bearer $CUGA_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"test_02","messages":[{"role":"user","content":"你好"}]}' | head -c 200
